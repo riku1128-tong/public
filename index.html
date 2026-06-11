@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>赤壁の戦い ―大河ドラマ風3D再現―</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;
+    font-family:"Yu Mincho","Hiragino Mincho ProN","MS PMincho",serif;}
+  canvas{position:fixed;inset:0;display:block;}
+  .bar{position:fixed;left:0;width:100%;height:9vh;background:#000;z-index:5;}
+  #barT{top:0}#barB{bottom:0}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:4;
+    background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.6) 100%);}
+  #subtitle{position:fixed;bottom:10.5vh;width:100%;text-align:center;color:#f2ead8;
+    font-size:clamp(15px,2.4vh,26px);letter-spacing:.12em;line-height:1.7;
+    text-shadow:0 0 8px #000,0 2px 4px #000;z-index:6;opacity:0;
+    transition:opacity .8s;padding:0 8vw;box-sizing:border-box;pointer-events:none;}
+  #chapter{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+    color:#e8dcc0;writing-mode:vertical-rl;font-size:clamp(30px,6.5vh,68px);
+    letter-spacing:.3em;text-shadow:0 0 20px rgba(255,150,50,.4),0 0 8px #000;
+    z-index:6;opacity:0;transition:opacity 1.2s;pointer-events:none;white-space:nowrap;}
+  #loc{position:fixed;top:11vh;left:4vw;color:#d8cfb8;font-size:clamp(13px,1.9vh,20px);
+    letter-spacing:.2em;text-shadow:0 1px 4px #000;z-index:6;opacity:0;
+    transition:opacity 1s;pointer-events:none;}
+  #flash{position:fixed;inset:0;background:#ffdba6;opacity:0;pointer-events:none;z-index:7;}
+  #start,#end{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 60%,#0a1220 0%,#03050a 70%);
+    z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5vh;}
+  #end{opacity:0;pointer-events:none;transition:opacity 2.5s;background:rgba(2,3,6,.92);}
+  .vtitle{writing-mode:vertical-rl;color:#e8dcc0;font-size:clamp(44px,10vh,104px);
+    letter-spacing:.28em;margin:0;text-shadow:0 0 26px rgba(255,140,40,.5),0 0 6px #000;font-weight:600;}
+  .sub{color:#9a8f78;font-size:clamp(13px,2vh,20px);letter-spacing:.45em;margin:0;}
+  .btn{background:transparent;color:#e8dcc0;border:1px solid #8a7c5d;border-radius:2px;
+    font-family:inherit;font-size:clamp(15px,2.2vh,22px);letter-spacing:.5em;text-indent:.5em;
+    padding:1.6vh 5vw;cursor:pointer;transition:all .35s;}
+  .btn:hover{background:rgba(232,220,192,.12);box-shadow:0 0 22px rgba(255,160,60,.35);}
+  #hint{position:fixed;bottom:3vh;width:100%;text-align:center;color:#6a6354;
+    font-size:12px;letter-spacing:.25em;z-index:11;}
+</style>
+</head>
+<body>
+<div class="bar" id="barT"></div><div class="bar" id="barB"></div>
+<div id="vignette"></div>
+<div id="loc">長江　赤壁　──建安十三年（西暦二〇八年）冬</div>
+<div id="chapter"></div>
+<div id="subtitle"></div>
+<div id="flash"></div>
+
+<div id="start">
+  <h1 class="vtitle">赤　壁　の　戦　い</h1>
+  <p class="sub">― 大河ドラマ風 ３Ｄ再現 ―</p>
+  <button class="btn" id="playBtn">開　演</button>
+  <div id="hint">音が出ます　全画面推奨</div>
+</div>
+
+<div id="end">
+  <h1 class="vtitle">赤　壁　の　戦　い</h1>
+  <p class="sub">― 完 ―</p>
+  <button class="btn" onclick="location.reload()">もう一度観る</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+/* ================= 基本セットアップ ================= */
+const scene = new THREE.Scene();
+const NIGHT = new THREE.Color(0x050a14);
+scene.background = NIGHT.clone();
+scene.fog = new THREE.Fog(NIGHT.clone(), 180, 1700);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 1, 4000);
+camera.position.set(0, 300, 330);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ================= 照明 ================= */
+scene.add(new THREE.AmbientLight(0x26344a, 0.85));
+const moonLight = new THREE.DirectionalLight(0x8fa3c8, 0.55);
+moonLight.position.set(-500, 600, -900); scene.add(moonLight);
+const fireLight  = new THREE.PointLight(0xff7733, 0, 1400); fireLight.position.set(0, 70, -320); scene.add(fireLight);
+const fireLight2 = new THREE.PointLight(0xff5511, 0, 700);  fireLight2.position.set(-90, 40, -380); scene.add(fireLight2);
+const fireLight3 = new THREE.PointLight(0xffaa44, 0, 700);  fireLight3.position.set(110, 40, -300); scene.add(fireLight3);
+
+/* ================= 月と星 ================= */
+const moon = new THREE.Mesh(new THREE.SphereGeometry(46, 24, 24),
+  new THREE.MeshBasicMaterial({color:0xdfe6f0}));
+moon.position.set(-620, 480, -1350); scene.add(moon);
+const moonGlow = new THREE.Mesh(new THREE.SphereGeometry(66, 24, 24),
+  new THREE.MeshBasicMaterial({color:0x9fb2d6, transparent:true, opacity:0.22}));
+moonGlow.position.copy(moon.position); scene.add(moonGlow);
+
+(function stars(){
+  const n=900, p=new Float32Array(n*3);
+  for(let i=0;i<n;i++){
+    const th=Math.random()*Math.PI*2, ph=Math.random()*Math.PI*0.46, r=2400;
+    p[i*3]=r*Math.sin(ph)*Math.cos(th); p[i*3+1]=r*Math.cos(ph)+60; p[i*3+2]=r*Math.sin(ph)*Math.sin(th);
+  }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(p,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xbcc8e0,size:2.2,sizeAttenuation:false,transparent:true,opacity:.8})));
+})();
+
+/* ================= 水面（長江） ================= */
+const waterGeo = new THREE.PlaneGeometry(6000, 6000, 110, 110);
+waterGeo.rotateX(-Math.PI/2);
+const waterBase = waterGeo.attributes.position.array.slice();
+const waterMat = new THREE.MeshPhongMaterial({color:0x0a1a2e, shininess:160, specular:0x3a5a80});
+const water = new THREE.Mesh(waterGeo, waterMat); scene.add(water);
+function updateWater(t){
+  const p = waterGeo.attributes.position.array;
+  for(let i=0;i<p.length;i+=3){
+    const x=waterBase[i], z=waterBase[i+2];
+    p[i+1] = Math.sin(x*0.012+t*0.9)*1.4 + Math.cos(z*0.016+t*0.7)*1.2 + Math.sin((x+z)*0.007+t*0.5)*0.8;
+  }
+  waterGeo.attributes.position.needsUpdate = true;
+  waterGeo.computeVertexNormals();
+}
+
+/* ================= 赤壁（断崖） ================= */
+(function cliffs(){
+  const mat = new THREE.MeshPhongMaterial({color:0x33170f, flatShading:true});
+  for(let i=0;i<9;i++){
+    const h = 120+Math.random()*180;
+    const c = new THREE.Mesh(new THREE.ConeGeometry(60+Math.random()*70, h, 5), mat);
+    c.position.set(-620-Math.random()*220, h/2-8, -700+i*150+Math.random()*60);
+    c.rotation.y = Math.random()*Math.PI; scene.add(c);
+  }
+  for(let i=0;i<5;i++){
+    const h = 80+Math.random()*120;
+    const c = new THREE.Mesh(new THREE.ConeGeometry(50+Math.random()*60, h, 5), mat);
+    c.position.set(560+Math.random()*260, h/2-8, -500+i*220);
+    c.rotation.y = Math.random()*Math.PI; scene.add(c);
+  }
+})();
+
+/* ================= 帆テクスチャ ================= */
+function sailTex(kanji, bg, fg){
+  const cv=document.createElement('canvas'); cv.width=cv.height=256;
+  const g=cv.getContext('2d');
+  g.fillStyle=bg; g.fillRect(0,0,256,256);
+  g.fillStyle='rgba(0,0,0,.22)'; g.fillRect(0,168,256,88);
+  g.strokeStyle='rgba(0,0,0,.35)'; g.lineWidth=3;
+  for(let y=42;y<256;y+=44){ g.beginPath(); g.moveTo(8,y); g.lineTo(248,y); g.stroke(); }
+  g.strokeStyle=fg; g.lineWidth=6; g.strokeRect(10,10,236,236);
+  g.fillStyle=fg; g.font='bold 150px serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText(kanji,128,134);
+  return new THREE.CanvasTexture(cv);
+}
+const TEX_CAO = sailTex('曹', '#1d2940', '#d8d2c0');
+const TEX_WU  = sailTex('呉', '#6e1c16', '#e8c878');
+
+/* ================= 軍船 ================= */
+const allShips = [];
+function makeShip(tex, big){
+  const s = new THREE.Group();
+  const k = big?1.15:1;
+  const hullMat = new THREE.MeshPhongMaterial({color:0x4a3520});
+  const sailMat = new THREE.MeshPhongMaterial({map:tex, side:THREE.DoubleSide, color:0xffffff});
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(9*k,4,26*k), hullMat); hull.position.y=1; s.add(hull);
+  const bow  = new THREE.Mesh(new THREE.BoxGeometry(8*k,4,5), hullMat); bow.position.set(0,3,-12*k); s.add(bow);
+  const cast = new THREE.Mesh(new THREE.BoxGeometry(7*k,6,7), hullMat); cast.position.set(0,5,8*k); s.add(cast);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.55,18,6), hullMat); mast.position.y=11; s.add(mast);
+  const sail = new THREE.Mesh(new THREE.PlaneGeometry(10*k,12), sailMat); sail.position.set(0,12.5,-0.8); s.add(sail);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.4,2.2),
+    new THREE.MeshBasicMaterial({color:0xaa2222, side:THREE.DoubleSide}));
+  flag.position.set(1.8,19.6,0); s.add(flag);
+  s.userData = { hullMat, sailMat, phase: Math.random()*Math.PI*2, baseY:0,
+                 burning:false, burnT:0, ign:Infinity, tiltDir:(Math.random()<.5?-1:1) };
+  allShips.push(s); scene.add(s);
+  return s;
+}
+
+/* --- 曹操艦隊（連環の計） --- */
+const caoShips = [];
+const ROWS=5, COLS=9;
+for(let r=0;r<ROWS;r++){
+  for(let c=0;c<COLS;c++){
+    const sh = makeShip(TEX_CAO, true);
+    sh.position.set((c-(COLS-1)/2)*28 + (Math.random()-.5)*5, 0, -250 - r*42 + (Math.random()-.5)*6);
+    sh.rotation.y = (Math.random()-.5)*0.12;
+    caoShips.push(sh);
+  }
+}
+/* --- 鉄鎖 --- */
+(function chains(){
+  const mat = new THREE.MeshPhongMaterial({color:0x23262c, shininess:80});
+  function link(a,b){
+    const d = new THREE.Vector3().subVectors(b.position,a.position);
+    const len = d.length()-8; if(len<=0) return;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,len,6), mat);
+    m.position.copy(a.position).addScaledVector(d,0.5); m.position.y=2.2;
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d.clone().normalize());
+    scene.add(m);
+  }
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS-1;c++) link(caoShips[r*COLS+c], caoShips[r*COLS+c+1]);
+  for(let r=0;r<ROWS-1;r++) for(let c=0;c<COLS;c+=2) link(caoShips[r*COLS+c], caoShips[(r+1)*COLS+c]);
+})();
+
+/* --- 黄蓋の火船 --- */
+const fireShips = [];
+const FS_OFF = [[0,0],[-34,18],[34,22],[-66,46],[66,50],[10,70]];
+for(const [ox,oz] of FS_OFF){
+  const sh = makeShip(TEX_WU, false);
+  sh.rotation.y = Math.PI;          // 北（-z）へ向く
+  sh.userData.ox = ox; sh.userData.oz = oz;
+  sh.position.set(ox, 0, 430+oz);
+  fireShips.push(sh);
+}
+function fireshipZ(t){
+  if(t<20)   return 430;
+  if(t<32)   return 430 - 645*(t-20)/12;
+  if(t<33.5) return -215 - 38*(t-32)/1.5;
+  return -253;
+}
+
+/* ================= パーティクル ================= */
+function softTex(){
+  const cv=document.createElement('canvas'); cv.width=cv.height=64;
+  const g=cv.getContext('2d');
+  const gr=g.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(0.35,'rgba(255,255,255,.6)');
+  gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(cv);
+}
+const SPRITE = softTex();
+
+function makeSystem(n, size, additive, opacity){
+  const pos=new Float32Array(n*3), col=new Float32Array(n*3);
+  const vel=new Float32Array(n*3), life=new Float32Array(n), maxL=new Float32Array(n);
+  for(let i=0;i<n;i++){ pos[i*3+1]=-9999; }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  g.setAttribute('color',    new THREE.BufferAttribute(col,3));
+  const m=new THREE.PointsMaterial({size, map:SPRITE, vertexColors:true, transparent:true,
+    opacity, depthWrite:false, blending: additive?THREE.AdditiveBlending:THREE.NormalBlending});
+  const pts=new THREE.Points(g,m); pts.frustumCulled=false; scene.add(pts);
+  return {n,pos,col,vel,life,maxL,geo:g,acc:0,cursor:0};
+}
+const FIRE  = makeSystem(1700, 11, true, 1);
+const EMBER = makeSystem(350,  4,  true, 1);
+const SMOKE = makeSystem(550,  42, false, 0.22);
+
+const sources = [];   // {obj, r, y, s}  s=規模
+const WIND = new THREE.Vector3(-2.5, 0, -8);
+
+function spawn(sys, src, kind){
+  let i = sys.cursor;
+  for(let tries=0; tries<sys.n; tries++){ i=(i+1)%sys.n; if(sys.life[i]<=0) break; }
+  sys.cursor=i;
+  if(sys.life[i]>0) return;
+  const p=src.obj.position;
+  const a=Math.random()*Math.PI*2, rr=Math.random()*src.r;
+  sys.pos[i*3]  = p.x+Math.cos(a)*rr;
+  sys.pos[i*3+1]= p.y+src.y+Math.random()*4;
+  sys.pos[i*3+2]= p.z+Math.sin(a)*rr*1.6;
+  if(kind==='fire'){
+    sys.vel[i*3]=(Math.random()-.5)*5+WIND.x*0.6;
+    sys.vel[i*3+1]=9+Math.random()*13;
+    sys.vel[i*3+2]=(Math.random()-.5)*5+WIND.z*0.6;
+    sys.maxL[i]=sys.life[i]=0.7+Math.random()*1.1;
+  }else if(kind==='ember'){
+    sys.vel[i*3]=(Math.random()-.5)*10+WIND.x*2.2;
+    sys.vel[i*3+1]=12+Math.random()*20;
+    sys.vel[i*3+2]=(Math.random()-.5)*10+WIND.z*2.2;
+    sys.maxL[i]=sys.life[i]=1.4+Math.random()*1.8;
+  }else{
+    sys.vel[i*3]=(Math.random()-.5)*3+WIND.x*1.6;
+    sys.vel[i*3+1]=5+Math.random()*6;
+    sys.vel[i*3+2]=(Math.random()-.5)*3+WIND.z*1.6;
+    sys.maxL[i]=sys.life[i]=3.5+Math.random()*3.5;
+    sys.pos[i*3+1]+=8;
+  }
+}
+function stepSystem(sys, dt, kind){
+  for(let i=0;i<sys.n;i++){
+    if(sys.life[i]<=0) continue;
+    sys.life[i]-=dt;
+    if(sys.life[i]<=0){ sys.pos[i*3+1]=-9999; sys.col[i*3]=sys.col[i*3+1]=sys.col[i*3+2]=0; continue; }
+    sys.pos[i*3]  += sys.vel[i*3]*dt;
+    sys.pos[i*3+1]+= sys.vel[i*3+1]*dt;
+    sys.pos[i*3+2]+= sys.vel[i*3+2]*dt;
+    const f = sys.life[i]/sys.maxL[i];   // 1→0
+    if(kind==='fire'){
+      sys.vel[i*3+1]+=14*dt;
+      sys.col[i*3]=f*1.0; sys.col[i*3+1]=f*f*0.75; sys.col[i*3+2]=f*f*f*0.22;
+    }else if(kind==='ember'){
+      sys.col[i*3]=f*1.0; sys.col[i*3+1]=f*0.45; sys.col[i*3+2]=f*0.08;
+    }else{
+      const s=f*0.30+0.04;
+      sys.col[i*3]=s; sys.col[i*3+1]=s*0.92; sys.col[i*3+2]=s*0.88;
+    }
+  }
+  sys.geo.attributes.position.needsUpdate=true;
+  sys.geo.attributes.color.needsUpdate=true;
+}
+function updateParticles(dt){
+  if(sources.length){
+    FIRE.acc  += dt*Math.min(sources.length*22, 900);
+    EMBER.acc += dt*Math.min(sources.length*4, 160);
+    SMOKE.acc += dt*Math.min(sources.length*5, 130);
+    while(FIRE.acc>=1){ FIRE.acc--;  spawn(FIRE,  sources[(Math.random()*sources.length)|0], 'fire'); }
+    while(EMBER.acc>=1){ EMBER.acc--; spawn(EMBER, sources[(Math.random()*sources.length)|0], 'ember'); }
+    while(SMOKE.acc>=1){ SMOKE.acc--; spawn(SMOKE, sources[(Math.random()*sources.length)|0], 'smoke'); }
+  }
+  stepSystem(FIRE, dt,'fire'); stepSystem(EMBER,dt,'ember'); stepSystem(SMOKE,dt,'smoke');
+}
+
+/* ================= 炎上ロジック ================= */
+const IMPACT = new THREE.Vector3(0,0,-250);
+let ignitionInit=false;
+function updateIgnition(t, dt){
+  // 火船は突入前から燃やす
+  fireShips.forEach((sh,i)=>{
+    if(!sh.userData.burning && t>=26+i*0.45){
+      sh.userData.burning=true; sh.userData.burnT=t;
+      sources.push({obj:sh, r:5, y:3, s:1});
+    }
+  });
+  if(t>=32.2 && !ignitionInit){
+    ignitionInit=true;
+    caoShips.forEach(sh=>{
+      sh.userData.ign = 32.2 + sh.position.distanceTo(IMPACT)*0.022 + Math.random()*1.4;
+    });
+  }
+  caoShips.forEach(sh=>{
+    if(!sh.userData.burning && t>=sh.userData.ign){
+      sh.userData.burning=true; sh.userData.burnT=t;
+      sources.push({obj:sh, r:8, y:4, s:1.4});
+    }
+  });
+  // 焼損表現
+  for(const sh of allShips){
+    if(!sh.userData.burning) continue;
+    const k = Math.min(1,(t-sh.userData.burnT)/7);
+    sh.userData.sailMat.color.setRGB(1-k*0.85, 1-k*0.92, 1-k*0.95);
+    sh.userData.hullMat.color.setRGB(0.29-(0.20*k), 0.21-(0.16*k), 0.125-(0.10*k));
+    const sink = Math.min(1,(t-sh.userData.burnT)/26);
+    sh.userData.baseY = -sink*3.2;
+    sh.userData.extraTilt = sh.userData.tiltDir * sink * 0.17;
+  }
+}
+
+/* ================= 揺れ ================= */
+function rockShips(t){
+  for(const sh of allShips){
+    const u=sh.userData;
+    sh.position.y = u.baseY + Math.sin(t*1.1+u.phase)*0.45;
+    sh.rotation.z = Math.sin(t*0.9+u.phase)*0.03 + (u.extraTilt||0);
+    sh.rotation.x = Math.sin(t*0.7+u.phase*1.3)*0.018;
+  }
+}
+
+/* ================= カメラ演出 ================= */
+const FLEET_C = new THREE.Vector3(0, 8, -335);
+function smooth(u){ return u*u*(3-2*u); }
+const V=(a)=>new THREE.Vector3(a[0],a[1],a[2]);
+const SHOTS=[
+  {t0:0,   t1:10,  fp:[0,300,330],  fl:[0,0,-335],  tp:[0,105,20],   tl:[0,10,-335]},
+  {t0:10,  t1:20,  fp:[-195,7,-150],fl:[-30,6,-335],tp:[175,9,-138], tl:[25,6,-335]},
+  {t0:20,  t1:31,  follow:true},
+  {t0:31,  t1:34.5,fp:[95,13,-148], fl:[0,7,-255],  tp:[58,19,-182], tl:[0,9,-285]},
+  {t0:34.5,t1:48,  orbit:true},
+  {t0:48,  t1:75,  fp:[0,70,170],   fl:[0,12,-335], tp:[0,310,580],  tl:[0,0,-335]}
+];
+const camPos=new THREE.Vector3(), camLook=new THREE.Vector3();
+function updateCamera(t){
+  let sh=SHOTS[SHOTS.length-1];
+  for(const s of SHOTS){ if(t>=s.t0 && t<s.t1){ sh=s; break; } }
+  const u = smooth(Math.min(1, Math.max(0,(t-sh.t0)/(sh.t1-sh.t0))));
+  if(sh.follow){
+    const lead=fireShips[0];
+    camPos.set(lead.position.x+30, 25, lead.position.z+98);
+    camLook.copy(lead.position).lerp(FLEET_C, 0.45+u*0.4); camLook.y=9;
+  }else if(sh.orbit){
+    const a=-0.65+u*1.45, r=335-u*80, h=85-u*42;
+    camPos.set(FLEET_C.x+Math.sin(a)*r, h, FLEET_C.z+Math.cos(a)*r);
+    camLook.copy(FLEET_C);
+  }else{
+    camPos.copy(V(sh.fp)).lerp(V(sh.tp),u);
+    camLook.copy(V(sh.fl)).lerp(V(sh.tl),u);
+  }
+  // 突入時の手持ちカメラ風シェイク
+  if(t>=32 && t<34.5){
+    const amp=(1-(t-32)/2.5)*5;
+    camPos.x+=(Math.random()-.5)*amp; camPos.y+=(Math.random()-.5)*amp*0.6; camPos.z+=(Math.random()-.5)*amp;
+  }
+  camera.position.copy(camPos);
+  camera.lookAt(camLook);
+}
+
+/* ================= 光・空気の変化 ================= */
+const FIRE_FOG = new THREE.Color(0x190b06);
+function updateLights(t){
+  const burn = Math.min(1, Math.max(0,(t-32)/8));
+  const fl = Math.random();
+  fireLight.intensity  = burn*(2.4+fl*0.9);
+  fireLight2.intensity = burn*(1.2+Math.random()*0.8);
+  fireLight3.intensity = burn*(1.2+Math.random()*0.8);
+  scene.fog.color.copy(NIGHT).lerp(FIRE_FOG, burn*0.8);
+  scene.background.copy(scene.fog.color);
+  waterMat.color.setRGB(0.039+burn*0.05, 0.102-burn*0.03, 0.18-burn*0.08);
+}
+
+/* ================= 音（WebAudio） ================= */
+let actx=null, windGain=null, windFilt=null;
+function initAudio(){
+  try{
+    actx = new (window.AudioContext||window.webkitAudioContext)();
+    const len=actx.sampleRate*2, buf=actx.createBuffer(1,len,actx.sampleRate);
+    const d=buf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+    const src=actx.createBufferSource(); src.buffer=buf; src.loop=true;
+    windFilt=actx.createBiquadFilter(); windFilt.type='lowpass'; windFilt.frequency.value=380;
+    windGain=actx.createGain(); windGain.gain.value=0.05;
+    src.connect(windFilt); windFilt.connect(windGain); windGain.connect(actx.destination);
+    src.start();
+  }catch(e){}
+}
+function drum(delay){
+  if(!actx) return;
+  const t=actx.currentTime+(delay||0);
+  const o=actx.createOscillator(); o.frequency.setValueAtTime(105,t);
+  o.frequency.exponentialRampToValueAtTime(38,t+0.45);
+  const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.8,t+0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.75);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.85);
+}
+
+/* ================= 字幕・章タイトル ================= */
+const SUBS=[
+  [2,9.5,'建安十三年、冬──。曹操率いる八十万の大軍は、長江北岸・赤壁に陣を布いた。'],
+  [11,19,'水戦に不慣れな北兵のため、曹操は軍船を鉄鎖で繋ぎ合わせる。世に言う「連環の計」である。'],
+  [21,26.5,'夜陰に乗じ、呉の老将・黄蓋は偽りの降伏を装い、油と枯草を満載した火船を放った。'],
+  [27,31.5,'折しも吹き荒れるは、冬には稀なる東南の風──。'],
+  [33,36,'火船、曹操艦隊へ突入！'],
+  [36.5,46,'鎖に繋がれた船団に逃れる術はなく、紅蓮の炎は瞬く間に大軍を呑み込んだ。'],
+  [49,57,'赤壁の炎は三日三晩燃え続け、曹操の天下統一の野望は、長江の水底に沈んだ。'],
+  [58,64,'時代はやがて──魏・呉・蜀、三国鼎立へと動き出す。']
+];
+const CHAPS=[
+  [0.8,'第一章　曹操南下'],
+  [10.5,'第二章　連環の計'],
+  [20.5,'第三章　東南の風'],
+  [32.6,'第四章　火計'],
+  [48.5,'終章　天下三分']
+];
+const elSub=document.getElementById('subtitle');
+const elChap=document.getElementById('chapter');
+const elLoc=document.getElementById('loc');
+const elFlash=document.getElementById('flash');
+let curSub=-1, chapIdx=0, chapHideAt=0, ended=false;
+function updateUI(t){
+  // 字幕
+  let found=-1;
+  for(let i=0;i<SUBS.length;i++) if(t>=SUBS[i][0]&&t<SUBS[i][1]){found=i;break;}
+  if(found!==curSub){
+    curSub=found;
+    if(found>=0){ elSub.textContent=SUBS[found][2]; elSub.style.opacity=1; }
+    else elSub.style.opacity=0;
+  }
+  // 章
+  if(chapIdx<CHAPS.length && t>=CHAPS[chapIdx][0]){
+    elChap.textContent=CHAPS[chapIdx][1];
+    elChap.style.opacity=1; chapHideAt=t+3.2;
+    drum(0); drum(0.35); chapIdx++;
+  }
+  if(chapHideAt && t>=chapHideAt){ elChap.style.opacity=0; chapHideAt=0; }
+  // 地名
+  elLoc.style.opacity = (t>2 && t<8.5)?1:0;
+  // 突入フラッシュ
+  elFlash.style.opacity = (t>=32&&t<33.2)? Math.max(0,1-(t-32)*1.6)*0.75 : 0;
+  // 風音を炎に合わせて強める
+  if(windGain){
+    const burn=Math.min(1,Math.max(0,(t-32)/8));
+    windGain.gain.value=0.05+burn*0.09;
+    windFilt.frequency.value=380+burn*700;
+  }
+  // 終幕
+  if(t>=67 && !ended){
+    ended=true;
+    const e=document.getElementById('end');
+    e.style.opacity=1; e.style.pointerEvents='auto';
+  }
+}
+
+/* ================= メインループ ================= */
+const clock=new THREE.Clock();
+let started=false, time=0, globalT=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  globalT+=dt;
+  updateWater(globalT);
+  rockShips(globalT);
+  if(started){
+    time+=dt;
+    fireShips.forEach(sh=>{ sh.position.z=fireshipZ(time)+sh.userData.oz; sh.position.x=sh.userData.ox; });
+    updateIgnition(time,dt);
+    updateParticles(dt);
+    updateCamera(time);
+    updateLights(time);
+    updateUI(time);
+  }else{
+    camera.position.set(0,300,330); camera.lookAt(0,0,-335);
+  }
+  renderer.render(scene,camera);
+}
+animate();
+
+document.getElementById('playBtn').addEventListener('click',()=>{
+  initAudio();
+  const s=document.getElementById('start');
+  s.style.transition='opacity 1.5s'; s.style.opacity=0;
+  setTimeout(()=>s.style.display='none',1600);
+  started=true; time=0;
+});
+</script>
+</body>
+</html>
